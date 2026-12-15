@@ -7,8 +7,10 @@ secret. When a control-plane health check returns 503, it calls its bounded
 recovery endpoint once and rechecks health. Database-side slot and daily limits
 prevent repeated recovery work. Two consecutive operational failures open one
 public incident issue; a successful check closes it. Manual test runs never
-open an issue. A monthly empty commit keeps
-the scheduled workflow active in a public repository.
+open an issue. A monthly empty commit records repository activity to reduce
+the risk of GitHub disabling the scheduled workflow after prolonged inactivity.
+The first scheduled run and long-term schedule retention still need to be
+observed.
 
 The monitor can trigger existing bot recovery but cannot repair the public web
 deployment. It does not replace the dedicated repetition guardian or guarantee
