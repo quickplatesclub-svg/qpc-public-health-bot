@@ -1,0 +1,51 @@
+name: QPC public repetition audit
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '31 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qpc-public-repetition-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audit public feeds
+        id: audit
+        continue-on-error: true
+        run: python3 repetition_audit.py
+      - name: Update incident after persistent failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OUTCOME: ${{ steps.audit.outcome }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title='QPC public repetition incident'
+          issue="$(gh issue list --state open --limit 100 --json number,title,author --jq '.[] | select(.title == "QPC public repetition incident" and .author.login == "github-actions[bot]") | .number' | head -n 1)"
+          if [ "$OUTCOME" = failure ]; then
+            previous="$(gh run list --workflow repetition-audit.yml --limit 20 --json databaseId,status,conclusion,event --jq '[.[] | select(.status == "completed" and (.event == "schedule" or .event == "push"))] | sort_by(.databaseId) | last | .conclusion // ""')"
+            if [ -z "$issue" ] && [ "$EVENT_NAME" != workflow_dispatch ] && [ "$previous" = failure ]; then
+              gh issue create --title "$title" --body "A public RSS repetition audit failed twice. Review the run logs and verify the article before editing or withdrawing it. Run: $RUN_URL"
+            fi
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "The public RSS audit is healthy again. Run: $RUN_URL"
+          fi
+      - name: Fail run if audit failed
+        if: steps.audit.outcome == 'failure'
+        run: exit 1
