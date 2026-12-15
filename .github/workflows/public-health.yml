@@ -5,6 +5,12 @@ on:
     - cron: '17,47 * * * *'
     - cron: '23 9 1 * *'
   workflow_dispatch:
+    inputs:
+      exercise_recovery:
+        description: Exercise both bounded recovery calls without changing production health
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -53,6 +59,7 @@ jobs:
         continue-on-error: true
         env:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          EXERCISE_RECOVERY: ${{ inputs.exercise_recovery }}
         run: |
           python3 - <<'PY'
           import os
@@ -76,6 +83,8 @@ jobs:
 
           for name in ('qpc-repetition', 'qpc-external-bots'):
               status = request(name + '-health')
+              if os.environ.get('EXERCISE_RECOVERY', '').lower() == 'true':
+                  status = 503
               if status == 503:
                   print(f'{name}: unhealthy; attempting bounded recovery')
                   request(name + '-recover', 'POST', 100)

@@ -13,4 +13,6 @@ The monitor can trigger existing bot recovery but cannot repair the public web
 deployment. It does not replace the dedicated repetition guardian or guarantee
 that GitHub schedules run at an exact minute. GitHub may delay or drop runs.
 
-The workflow can also be started manually from the Actions tab.
+The workflow can also be started manually from the Actions tab. Its optional
+`exercise_recovery` input tests both recovery calls without changing health
+state; the database guards still enforce their normal limits.
