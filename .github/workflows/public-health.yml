@@ -93,7 +93,7 @@ jobs:
           RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title='QPC health incident'
-          issue="$(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == "QPC health incident") | .number' | head -n 1)"
+          issue="$(gh issue list --state open --limit 100 --json number,title,author --jq '.[] | select(.title == "QPC health incident" and .author.login == "github-actions[bot]") | .number' | head -n 1)"
           if [ "$PROBE_OUTCOME" = failure ] || [ "$CONTROL_OUTCOME" = failure ]; then
             if [ -z "$issue" ]; then
               gh issue create --title "$title" --body "A public website, RSS, or bot control-plane check failed. Run: $RUN_URL"
