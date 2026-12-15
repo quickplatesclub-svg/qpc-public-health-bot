@@ -87,7 +87,10 @@ jobs:
                   status = 503
               if status == 503:
                   print(f'{name}: unhealthy; attempting bounded recovery')
-                  request(name + '-recover', 'POST', 100)
+                  recovery_status = request(name + '-recover', 'POST', 100)
+                  if recovery_status != 200:
+                      raise RuntimeError(f'{name}: recovery HTTP {recovery_status}')
+                  print(f'{name}: recovery accepted')
                   status = request(name + '-health')
               if status != 200:
                   raise RuntimeError(f'{name}: health HTTP {status}')
