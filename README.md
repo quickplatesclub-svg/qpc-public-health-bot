@@ -23,7 +23,7 @@ state; the database guards still enforce their normal limits. The optional
 `exercise_keepalive` input tests the monthly repository activity job.
 
 `repetition-audit.yml` is a separate, read-only bot. Every six hours it checks
-the five public QPC RSS feeds for repeated entries within one feed and the same
+the aggregate feed and all five public magazine feeds for repeated entries within one feed and the same
 normalized title on distinct article URLs. It creates one incident after two
 consecutive operational failures and closes it after recovery. It also runs on
 push and on manual dispatch. The check sees only recent public RSS entries; the

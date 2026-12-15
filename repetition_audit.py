@@ -9,8 +9,14 @@ import unicodedata
 import xml.etree.ElementTree as ET
 
 
-FEEDS = ("qpc", "dct-news", "hills-of-fashion", "se-ha-liado", "tips")
-BASE = "https://www.quickplatesclub.com/feeds/"
+FEEDS = {
+    "qpc": "https://www.quickplatesclub.com/feeds/qpc.xml",
+    "dct-news": "https://www.quickplatesclub.com/feeds/dct-news.xml",
+    "wait": "https://www.quickplatesclub.com/wait-is-that-real/descubrimientos/rss.xml",
+    "hills-of-fashion": "https://www.quickplatesclub.com/feeds/hills-of-fashion.xml",
+    "se-ha-liado": "https://www.quickplatesclub.com/feeds/se-ha-liado.xml",
+    "tips": "https://www.quickplatesclub.com/feeds/tips.xml",
+}
 
 
 def title_key(title):
@@ -56,8 +62,8 @@ def audit(feeds):
 
 def main():
     feeds = {}
-    for name in FEEDS:
-        request = Request(BASE + name + ".xml", headers={"User-Agent": "QPC-repetition-audit/1.0"})
+    for name, url in FEEDS.items():
+        request = Request(url, headers={"User-Agent": "QPC-repetition-audit/1.0"})
         with urlopen(request, timeout=15) as response:
             body = response.read(2_000_001)
             if response.status != 200 or not body or len(body) > 2_000_000:
