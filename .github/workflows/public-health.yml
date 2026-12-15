@@ -8,11 +8,6 @@ on:
     - cron: '23 9 1 * *'
   workflow_dispatch:
     inputs:
-      exercise_recovery:
-        description: Exercise both bounded recovery calls without changing production health
-        required: false
-        type: boolean
-        default: false
       exercise_keepalive:
         description: Test the monthly repository activity job
         required: false
@@ -62,69 +57,26 @@ jobs:
                   ET.fromstring(body)
               print(f'{name}: healthy')
           PY
-      - name: Check and recover bot control plane
-        id: control
-        continue-on-error: true
-        env:
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          EXERCISE_RECOVERY: ${{ inputs.exercise_recovery }}
-        run: |
-          python3 - <<'PY'
-          import os
-          import urllib.error
-          import urllib.request
-
-          token = os.environ.get('SUPABASE_ANON_KEY', '')
-          if not token:
-              raise RuntimeError('Supabase public JWT is not configured')
-          base = 'https://jkngrwaztuwozqmzabxz.supabase.co/functions/v1/'
-          headers = {'Authorization': f'Bearer {token}', 'User-Agent': 'QPC-public-health/1.0'}
-
-          def request(slug, method='GET', timeout=15):
-              req = urllib.request.Request(base + slug, headers=headers, method=method)
-              try:
-                  with urllib.request.urlopen(req, timeout=timeout) as response:
-                      response.read(256)
-                      return response.status
-              except urllib.error.HTTPError as error:
-                  return error.code
-
-          for name in ('qpc-repetition', 'qpc-external-bots'):
-              status = request(name + '-health')
-              if os.environ.get('EXERCISE_RECOVERY', '').lower() == 'true':
-                  status = 503
-              if status == 503:
-                  print(f'{name}: unhealthy; attempting bounded recovery')
-                  recovery_status = request(name + '-recover', 'POST', 100)
-                  if recovery_status != 200:
-                      raise RuntimeError(f'{name}: recovery HTTP {recovery_status}')
-                  print(f'{name}: recovery accepted')
-                  status = request(name + '-health')
-              if status != 200:
-                  raise RuntimeError(f'{name}: health HTTP {status}')
-              print(f'{name}: healthy')
-          PY
       - name: Update incident
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PROBE_OUTCOME: ${{ steps.probe.outcome }}
-          CONTROL_OUTCOME: ${{ steps.control.outcome }}
           EVENT_NAME: ${{ github.event_name }}
           RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title='QPC health incident'
           issue="$(gh issue list --state open --limit 100 --json number,title,author --jq '.[] | select(.title == "QPC health incident" and .author.login == "github-actions[bot]") | .number' | head -n 1)"
-          if [ "$PROBE_OUTCOME" = failure ] || [ "$CONTROL_OUTCOME" = failure ]; then
+          if [ "$PROBE_OUTCOME" = failure ]; then
             previous="$(gh run list --workflow public-health.yml --limit 20 --json databaseId,status,conclusion,event --jq '[.[] | select(.status == "completed" and (.event == "schedule" or .event == "push"))] | sort_by(.databaseId) | last | .conclusion // ""')"
             if [ -z "$issue" ] && [ "$EVENT_NAME" != workflow_dispatch ] && [ "$previous" = failure ]; then
-              gh issue create --title "$title" --body "A public website, RSS, or bot control-plane check failed. Run: $RUN_URL"
+              gh issue create --title "$title" --body "A public website or RSS check failed. Run: $RUN_URL"
             fi
           elif [ -n "$issue" ]; then
-            gh issue close "$issue" --comment "All public and bot control-plane checks recovered. Run: $RUN_URL"
+            gh issue close "$issue" --comment "The public website and RSS checks recovered. Run: $RUN_URL"
           fi
-      - name: Fail run if any check failed
-        if: steps.probe.outcome == 'failure' || steps.control.outcome == 'failure'
+      - name: Fail run if public check failed
+        if: steps.probe.outcome == 'failure'
         run: exit 1
 
   keep_schedule_active:
