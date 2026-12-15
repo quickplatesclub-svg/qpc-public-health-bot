@@ -32,6 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: read
       issues: write
     steps:
@@ -109,12 +110,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PROBE_OUTCOME: ${{ steps.probe.outcome }}
           CONTROL_OUTCOME: ${{ steps.control.outcome }}
+          EVENT_NAME: ${{ github.event_name }}
           RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title='QPC health incident'
           issue="$(gh issue list --state open --limit 100 --json number,title,author --jq '.[] | select(.title == "QPC health incident" and .author.login == "github-actions[bot]") | .number' | head -n 1)"
           if [ "$PROBE_OUTCOME" = failure ] || [ "$CONTROL_OUTCOME" = failure ]; then
-            if [ -z "$issue" ]; then
+            previous="$(gh run list --workflow public-health.yml --limit 20 --json databaseId,status,conclusion,event --jq '[.[] | select(.status == "completed" and (.event == "schedule" or .event == "push"))] | sort_by(.databaseId) | last | .conclusion // ""')"
+            if [ -z "$issue" ] && [ "$EVENT_NAME" != workflow_dispatch ] && [ "$previous" = failure ]; then
               gh issue create --title "$title" --body "A public website, RSS, or bot control-plane check failed. Run: $RUN_URL"
             fi
           elif [ -n "$issue" ]; then

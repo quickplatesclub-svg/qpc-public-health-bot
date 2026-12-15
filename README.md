@@ -5,8 +5,9 @@ the two bot control planes. It checks twice per hour, fails the run on a bad
 response or invalid feed, and uses a Supabase publishable JWT stored as a GitHub
 secret. When a control-plane health check returns 503, it calls its bounded
 recovery endpoint once and rechecks health. Database-side slot and daily limits
-prevent repeated recovery work. Failures open one public incident issue; a
-successful check closes it. A monthly empty commit keeps
+prevent repeated recovery work. Two consecutive operational failures open one
+public incident issue; a successful check closes it. Manual test runs never
+open an issue. A monthly empty commit keeps
 the scheduled workflow active in a public repository.
 
 The monitor can trigger existing bot recovery but cannot repair the public web
