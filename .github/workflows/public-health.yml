@@ -1,0 +1,56 @@
+name: QPC public health
+
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+    - cron: '23 9 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17,47 * * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check public website and feed
+        env:
+          PYTHONUNBUFFERED: '1'
+        run: |
+          python3 - <<'PY'
+          import urllib.request
+          import xml.etree.ElementTree as ET
+
+          checks = (
+              ('website', 'https://www.quickplatesclub.com/', b'<html'),
+              ('rss', 'https://www.quickplatesclub.com/feeds/qpc.xml', b'<rss'),
+          )
+          for name, url, marker in checks:
+              request = urllib.request.Request(url, headers={'User-Agent': 'QPC-public-health/1.0'})
+              with urllib.request.urlopen(request, timeout=15) as response:
+                  body = response.read(2_000_001)
+                  if response.status != 200 or not body or len(body) > 2_000_000:
+                      raise RuntimeError(f'{name}: unexpected response')
+              if marker not in body[:2000].lower():
+                  raise RuntimeError(f'{name}: expected document marker missing')
+              if name == 'rss':
+                  ET.fromstring(body)
+              print(f'{name}: healthy')
+          PY
+
+  keep_schedule_active:
+    if: github.event_name == 'schedule' && github.event.schedule == '23 9 1 * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Record monthly repository activity
+        run: |
+          git -c user.name='qpc-public-health-bot' -c user.email='qpc-public-health-bot@users.noreply.github.com' commit --allow-empty -m 'Keep scheduled public monitor active'
+          git push
