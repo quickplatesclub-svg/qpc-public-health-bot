@@ -1,4 +1,4 @@
-"""Independent, read-only duplicate check for QPC's public RSS feeds."""
+"""Independent, read-only duplicate check for QPC's public sitemap and RSS feed."""
 
 from collections import defaultdict
 from urllib.parse import urlsplit, urlunsplit
@@ -10,12 +10,8 @@ import xml.etree.ElementTree as ET
 
 
 FEEDS = {
-    "qpc": "https://www.quickplatesclub.com/feeds/qpc.xml",
-    "dct-news": "https://www.quickplatesclub.com/feeds/dct-news.xml",
     "wait": "https://www.quickplatesclub.com/wait-is-that-real/descubrimientos/rss.xml",
-    "hills-of-fashion": "https://www.quickplatesclub.com/feeds/hills-of-fashion.xml",
-    "se-ha-liado": "https://www.quickplatesclub.com/feeds/se-ha-liado.xml",
-    "tips": "https://www.quickplatesclub.com/feeds/tips.xml",
+    "tips": "https://www.quickplatesclub.com/la-barra-y-recetas.xml",
 }
 
 
@@ -40,6 +36,16 @@ def audit(feeds):
     entries = 0
     for feed_name, body in feeds.items():
         root = ET.fromstring(body)
+        if feed_name == "tips":
+            urls = [(loc.text or "").strip() for loc in root.findall("./{*}url/{*}loc")]
+            for url in urls:
+                article_url(url)  # Keep pagination parameters for sitemap comparisons.
+            for prefix in ("/recetas/", "/la-barra/preparaciones/"):
+                if not any(urlsplit(url).path.startswith(prefix) for url in urls):
+                    raise ValueError("missing recipe or drink URLs")
+            repeated_entries += len(urls) - len(set(urls))
+            entries += len(urls)
+            continue
         if root.tag != "rss":
             raise ValueError("unexpected RSS document")
         items = root.findall("./channel/item")
@@ -70,7 +76,7 @@ def main():
                 raise ValueError("invalid RSS response")
             feeds[name] = body
     entries, repeated_entries, repeated_titles = audit(feeds)
-    print(f"Audited {entries} public RSS entries across {len(feeds)} feeds")
+    print(f"Audited {entries} public entries across {len(feeds)} feeds")
     print(f"Repeated entries within a feed: {repeated_entries}; titles on distinct URLs: {repeated_titles}")
     return 1 if repeated_entries or repeated_titles else 0
 

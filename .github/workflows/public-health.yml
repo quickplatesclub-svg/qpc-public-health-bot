@@ -43,7 +43,8 @@ jobs:
 
           checks = (
               ('website', 'https://www.quickplatesclub.com/', b'<html'),
-              ('rss', 'https://www.quickplatesclub.com/feeds/qpc.xml', b'<rss'),
+              ('rss', 'https://www.quickplatesclub.com/wait-is-that-real/descubrimientos/rss.xml', b'<rss'),
+              ('tips', 'https://www.quickplatesclub.com/la-barra-y-recetas.xml', b'<urlset'),
           )
           for name, url, marker in checks:
               request = urllib.request.Request(url, headers={'User-Agent': 'QPC-public-health/1.0'})
@@ -53,7 +54,7 @@ jobs:
                       raise RuntimeError(f'{name}: unexpected response')
               if marker not in body[:2000].lower():
                   raise RuntimeError(f'{name}: expected document marker missing')
-              if name == 'rss':
+              if name in ('rss', 'tips'):
                   ET.fromstring(body)
               print(f'{name}: healthy')
           PY
